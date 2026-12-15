@@ -11,8 +11,8 @@
 	"bugs": "https://github.com/bitfocus/companion-module-airtable-api/issues",
 	"maintainers": [
 		{
-			"name": "Bryce Seifert",
-			"email": "contact@bryce.fyi"
+			"name": "Bitfocus AS",
+			"email": "connections@bitfocus.io"
 		}
 	],
 	"runtime": {
