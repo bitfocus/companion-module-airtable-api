@@ -50,6 +50,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	#pollAgain = false
 	#status: { status: InstanceStatus; message: string | null } | undefined
 	#fieldLocks = new Map<string, Promise<unknown>>()
+	#fullTables = new Set<string>()
 
 	async init(config: ModuleConfig, _isFirstInit: boolean, secrets: ModuleSecrets): Promise<void> {
 		await this.configUpdated(config, secrets)
@@ -67,6 +68,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		this.#schemaReadable = undefined
 		this.#watched = parseWatchList(config.watchTables)
 		this.#watchedRecords.clear()
+		this.#fullTables.clear()
 		this.#recordVariables = {}
 		this.#variableValues = {}
 
@@ -284,14 +286,18 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		let changed = false
 		try {
 			// One request per table (per 100 records); the client spaces them to respect the rate limit
+			const maxRecords = this.config.maxRecords || 100
+			const full: string[] = []
 			for (const watched of this.#watched) {
 				try {
 					const records = await client.listRecords(watched.table, {
 						view: watched.view,
 						filterByFormula: watched.filter,
-						maxRecords: this.config.maxRecords || 100,
+						fields: this.#requestedFields(watched),
+						maxRecords,
 					})
 					if (client !== this.#client) return
+					if (records.length >= maxRecords) full.push(watched.table)
 					const json = JSON.stringify(records)
 					if (this.#watchedRecords.get(watched.table)?.json !== json) {
 						this.#watchedRecords.set(watched.table, { records, json })
@@ -304,7 +310,9 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 			}
 
 			if (changed) this.#applyRecords()
+			this.#reportFullTables(full, maxRecords)
 			if (failure) this.#handleError(failure.error, failure.table)
+			else if (full.length > 0) this.#setStatus(InstanceStatus.Ok, `Record limit reached: ${full.join(', ')}`)
 			else this.#setStatus(InstanceStatus.Ok)
 		} finally {
 			if (client === this.#client) this.#pollRunning = false
@@ -316,6 +324,32 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		this.#pollTimer = setTimeout(() => void this.#poll(client), delay)
 	}
 
+	/** The fields to read for a table: its field list, plus the key field so variables can be named by it. */
+	#requestedFields(watched: WatchedTable): string[] {
+		if (watched.fields.length === 0) return []
+		const key = this.#keyField(watched)
+		return key && !watched.fields.includes(key) ? [...watched.fields, key] : watched.fields
+	}
+
+	#keyField(watched: WatchedTable): string {
+		if (this.config.variableNaming !== 'key') return ''
+		const schema = this.#findTable(watched.table)
+		return this.config.keyField?.trim() || (schema?.fields.find((f) => f.id === schema.primaryFieldId)?.name ?? '')
+	}
+
+	/** Log once when a table starts or stops filling the record limit, as further records are silently left out. */
+	#reportFullTables(full: string[], maxRecords: number): void {
+		for (const table of full) {
+			if (!this.#fullTables.has(table)) {
+				this.log(
+					'warn',
+					`"${table}" has at least ${maxRecords} records, the maximum; any more are not watched. Use a view or filter, or raise the maximum`,
+				)
+			}
+		}
+		this.#fullTables = new Set(full)
+	}
+
 	#applyRecords(): void {
 		const definitions: Record<string, string> = {}
 		const values: Record<string, string | number | boolean> = {}
@@ -323,14 +357,14 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		for (const watched of this.#watched) {
 			const records = this.#watchedRecords.get(watched.table)?.records ?? []
 			const schema = this.#findTable(watched.table)
-			const schemaFields = schema?.fields.map((f) => f.name) ?? []
-			const primaryField = schema?.fields.find((f) => f.id === schema.primaryFieldId)?.name ?? ''
+			const fieldNames =
+				watched.fields.length > 0 ? watched.fields : collectFieldNames(records, schema?.fields.map((f) => f.name) ?? [])
 			const result = buildRecordVariables(
 				{ name: schema?.name ?? watched.table, prefix: watched.prefix },
 				records,
-				collectFieldNames(records, schemaFields),
+				fieldNames,
 				this.config.variableNaming,
-				this.config.keyField?.trim() || primaryField,
+				this.#keyField(watched),
 				Object.fromEntries(schema?.fields.map((f) => [f.name, f.type]) ?? []),
 			)
 			Object.assign(definitions, result.definitions)

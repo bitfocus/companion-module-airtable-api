@@ -19,14 +19,16 @@ To show Airtable data on buttons, list the tables to watch, one per line. Their 
 Cameras
 Rundown | Show order
 Crew | Today | {On site}
+Scripts | | | Name, Status, Presenter
 ```
 
-Each line is the table name (or ID), then optionally a **view** and a **filter formula**, separated by `|`.
+Each line is the table name (or ID), then optionally a **view**, a **filter formula** and a **field list**, separated by `|`. Leave a part empty to skip it, as in `Crew | | {On site}`. The `|` character can't be used inside a filter.
 
 - A **view** limits and orders the records exactly as it does in Airtable. This is the easiest way to pick what Companion sees.
-- A **filter formula** is an Airtable formula, e.g. `{Status} = "Live"`. To use a filter without a view, leave the view empty: `Crew | | {On site}`.
-- **Maximum records per table** caps how many records are read from each table.
-- **Poll interval**: every poll reads each watched table, using one request per table per 100 records. Airtable allows 5 requests per second per base, shared with any other apps using it, so allow about a quarter of a second per table: with 3 small tables, poll no faster than every second.
+- A **filter formula** is an Airtable formula, e.g. `{Status} = "Live"`.
+- A **field list** (comma-separated) reads only those fields, so only they get variables and can be used by the feedbacks. Use it for tables with many fields: 1,000 records of 10 fields is over 12,000 variables.
+- **Maximum records per table** caps how many records are read from each table (up to 10,000). When a table reaches it, the connection status says so and the log names the table, as any further records are left out.
+- **Poll interval**: every poll reads each watched table, using one request per 100 records. Airtable allows 5 requests per second per base, shared with any other apps using it, so allow about a quarter of a second per 100 records: 3 small tables, or one table of 300 records, should poll no faster than every second; a 1,000-record table every 3 seconds or more.
 
 Changes made by this module's actions to a watched table are picked up straight away. The list of tables and their fields is reloaded every minute, so new tables and fields show up without editing the connection.
 

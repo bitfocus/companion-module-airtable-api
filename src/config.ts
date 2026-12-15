@@ -44,7 +44,7 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 			width: 12,
 			multiline: true,
 			description:
-				'Records from these tables are polled into variables and feedbacks. One table per line, as "Table", "Table | View" or "Table | View | Filter formula". Leave empty to only use actions.',
+				'Records from these tables are polled into variables and feedbacks. One table per line: "Table | View | Filter formula | Field, Field", where everything after the table is optional (leave a part empty to skip it). Leave empty to only use actions.',
 		},
 		{
 			type: 'number',
@@ -52,9 +52,10 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 			label: 'Maximum records per table',
 			width: 4,
 			min: 1,
-			max: 1000,
+			max: 10_000,
 			default: 100,
 			asInteger: true,
+			description: 'Every 100 records is one request to Airtable on each poll; use a view or filter for large tables',
 		},
 		{
 			type: 'number',
@@ -94,17 +95,19 @@ export interface WatchedTable {
 	table: string
 	view: string | undefined
 	filter: string | undefined
+	/** Only these fields are read, or every field when empty */
+	fields: string[]
 	/** Unique variable id prefix for this table */
 	prefix: string
 }
 
-/** Parse the watched tables list: one `Table | View | Filter` entry per line, the last two optional. */
+/** Parse the watched tables list: one `Table | View | Filter | Fields` entry per line, the last three optional. */
 export function parseWatchList(input: string): WatchedTable[] {
 	const watched: WatchedTable[] = []
 	const prefixes = new Set<string>()
 
 	for (const line of (input ?? '').split(/\r?\n/)) {
-		const [table = '', view = '', ...filterParts] = line.split('|').map((part) => part.trim())
+		const [table = '', view = '', filter = '', fields = ''] = line.split('|').map((part) => part.trim())
 		if (!table || watched.some((w) => w.table === table)) continue
 
 		const base = variableSegment(table) || `table${watched.length + 1}`
@@ -112,8 +115,13 @@ export function parseWatchList(input: string): WatchedTable[] {
 		for (let n = 2; prefixes.has(prefix); n++) prefix = `${base}_${n}`
 		prefixes.add(prefix)
 
-		const filter = filterParts.join('|').trim()
-		watched.push({ table, view: view || undefined, filter: filter || undefined, prefix })
+		watched.push({
+			table,
+			view: view || undefined,
+			filter: filter || undefined,
+			fields: [...new Set(fields.split(',').map((f) => f.trim()))].filter((f) => f !== ''),
+			prefix,
+		})
 	}
 	return watched
 }
