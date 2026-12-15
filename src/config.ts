@@ -1,27 +1,119 @@
-import { Regex, type SomeCompanionConfigField } from '@companion-module/base'
+import type { SomeCompanionConfigField } from '@companion-module/base'
+import { variableSegment, type VariableNaming } from './records.js'
 
-export interface ModuleConfig {
-	host: string
-	port: number
+export type ModuleConfig = {
+	baseId: string
+	watchTables: string
+	maxRecords: number
+	pollInterval: number
+	variableNaming: VariableNaming
+	keyField: string
+}
+
+export type ModuleSecrets = {
+	token: string
 }
 
 export function GetConfigFields(): SomeCompanionConfigField[] {
 	return [
 		{
-			type: 'textinput',
-			id: 'host',
-			label: 'Target IP',
+			type: 'static-text',
+			id: 'info',
+			label: 'Access',
+			width: 12,
+			value:
+				'Create a personal access token at airtable.com/create/tokens with the scopes data.records:read, data.records:write and (for table lists) schema.bases:read, and give it access to your base.',
+		},
+		{
+			type: 'secret-text',
+			id: 'token',
+			label: 'Personal access token',
 			width: 8,
-			regex: Regex.IP,
+		},
+		{
+			type: 'textinput',
+			id: 'baseId',
+			label: 'Base ID',
+			width: 4,
+			description: 'Starts with "app". You can also paste the URL of the base.',
+		},
+		{
+			type: 'textinput',
+			id: 'watchTables',
+			label: 'Watched tables',
+			width: 12,
+			multiline: true,
+			description:
+				'Records from these tables are polled into variables and feedbacks. One table per line, as "Table", "Table | View" or "Table | View | Filter formula". Leave empty to only use actions.',
 		},
 		{
 			type: 'number',
-			id: 'port',
-			label: 'Target Port',
+			id: 'maxRecords',
+			label: 'Maximum records per table',
 			width: 4,
 			min: 1,
-			max: 65535,
-			default: 8000,
+			max: 1000,
+			default: 100,
+			asInteger: true,
+		},
+		{
+			type: 'number',
+			id: 'pollInterval',
+			label: 'Poll interval (seconds)',
+			width: 4,
+			min: 1,
+			max: 3600,
+			default: 5,
+		},
+		{
+			type: 'dropdown',
+			id: 'variableNaming',
+			label: 'Name record variables by',
+			width: 4,
+			choices: [
+				{ id: 'row', label: 'Row number (r1_name)' },
+				{ id: 'key', label: 'Key field value (camera_1_name)' },
+			],
+			default: 'row',
+			disableAutoExpression: true,
+		},
+		{
+			type: 'textinput',
+			id: 'keyField',
+			label: 'Key field',
+			width: 6,
+			description:
+				"A field with a unique value per record. Leave empty to use each table's primary field (needs the schema.bases:read scope).",
+			isVisibleExpression: `$(options:variableNaming) == 'key'`,
 		},
 	]
+}
+
+export interface WatchedTable {
+	/** The table name or ID as written in the config */
+	table: string
+	view: string | undefined
+	filter: string | undefined
+	/** Unique variable id prefix for this table */
+	prefix: string
+}
+
+/** Parse the watched tables list: one `Table | View | Filter` entry per line, the last two optional. */
+export function parseWatchList(input: string): WatchedTable[] {
+	const watched: WatchedTable[] = []
+	const prefixes = new Set<string>()
+
+	for (const line of (input ?? '').split(/\r?\n/)) {
+		const [table = '', view = '', ...filterParts] = line.split('|').map((part) => part.trim())
+		if (!table || watched.some((w) => w.table === table)) continue
+
+		const base = variableSegment(table) || `table${watched.length + 1}`
+		let prefix = base
+		for (let n = 2; prefixes.has(prefix); n++) prefix = `${base}_${n}`
+		prefixes.add(prefix)
+
+		const filter = filterParts.join('|').trim()
+		watched.push({ table, view: view || undefined, filter: filter || undefined, prefix })
+	}
+	return watched
 }
