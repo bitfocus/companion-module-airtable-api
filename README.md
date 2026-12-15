@@ -1,11 +1,15 @@
-# companion-module-[replace with module name]
+# companion-module-airtable-api
+
+A [Bitfocus Companion](https://bitfocus.io/companion) module for [Airtable](https://airtable.com/developers/web/api/introduction).
 
 See [HELP.md](./companion/HELP.md) and [LICENSE](./LICENSE)
 
-## Getting started
+## Development
 
-Executing a `yarn` command should perform all necessary steps to develop the module, if it does not then follow the steps below.
-
-The module can be built once with `yarn build`. This should be enough to get the module to be loadable by companion.
-
-While developing the module, by using `yarn dev` the compiler will be run in watch mode to recompile the files on change.
+```sh
+corepack enable
+yarn install
+yarn dev      # compile in watch mode
+yarn test     # unit tests
+yarn package  # build an importable .tgz
+```

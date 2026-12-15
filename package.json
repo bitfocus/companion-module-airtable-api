@@ -1,6 +1,6 @@
 {
-	"name": "your-module-name",
-	"version": "0.1.0",
+	"name": "companion-module-airtable-api",
+	"version": "1.0.0",
 	"main": "dist/main.js",
 	"type": "module",
 	"scripts": {
@@ -11,30 +11,33 @@
 		"build:main": "tsc -p tsconfig.build.json",
 		"dev": "tsc -p tsconfig.build.json --watch",
 		"lint:raw": "eslint",
-		"lint": "run lint:raw ."
+		"lint": "run lint:raw .",
+		"test": "vitest run"
 	},
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/bitfocus/companion-module-your-module-name.git"
+		"url": "git+https://github.com/bitfocus/companion-module-airtable-api.git"
 	},
 	"engines": {
-		"node": "^22.14",
+		"node": "^26",
 		"yarn": "^4"
 	},
 	"dependencies": {
-		"@companion-module/base": "~1.11.3"
+		"@companion-module/base": "~2.2.2"
 	},
 	"devDependencies": {
-		"@companion-module/tools": "^2.8.0",
-		"@types/node": "^22.14.1",
-		"eslint": "^9.24.0",
+		"@companion-module/tools": "^3.2.2",
+		"@types/node": "^26.6.12",
+		"eslint": "^10.17.0",
 		"husky": "^9.1.7",
-		"lint-staged": "^15.5.1",
-		"prettier": "^3.5.3",
-		"rimraf": "^6.0.1",
-		"typescript": "~5.8.3",
-		"typescript-eslint": "^8.30.1"
+		"lint-staged": "^17.7.0",
+		"prettier": "^3.10.2",
+		"rimraf": "^6.1.4",
+		"typescript": "~6.0.3",
+		"typescript-eslint": "^8.75.0",
+		"vite": "^8.0.0",
+		"vitest": "^5.1.2"
 	},
 	"prettier": "@companion-module/tools/.prettierrc.json",
 	"lint-staged": {
@@ -45,5 +48,5 @@
 			"yarn lint:raw --fix"
 		]
 	},
-	"packageManager": "yarn@4.13.0"
+	"packageManager": "yarn@4.19.0"
 }
